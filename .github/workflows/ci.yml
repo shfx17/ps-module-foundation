@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: exif, fileinfo, gd
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+
+  style:
+    name: Coding style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: composer cs
+
+  static-analysis:
+    name: PHPStan, PrestaShop ${{ matrix.prestashop }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        prestashop: ['8.0.0', '8.1.0', '8.2.0', '9.0.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: tools/phpstan.sh ${{ matrix.prestashop }}
+
+  end-to-end:
+    name: End-to-end, PrestaShop ${{ matrix.prestashop }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - prestashop: '8.0.0'
+            php: '8.1'
+            archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.0.0/prestashop_8.0.0.zip
+          - prestashop: '8.2.0'
+            php: '8.1'
+            archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.2.0/prestashop_8.2.0.zip
+          - prestashop: '9.0.0'
+            php: '8.1'
+            archive: https://github.com/PrestaShopCorp/prestashop-classic/releases/download/9.0.0-1.0/prestashop_9.0.0-1.0.zip
+          - prestashop: '9.2.2'
+            php: '8.4'
+            archive: https://github.com/PrestaShopCorp/prestashop-classic/releases/download/9.2.2-7.0/prestashop_9.2.2-7.0.zip
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: prestashop
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          ini-values: memory_limit=1G, display_errors=Off
+          coverage: none
+      - name: Download PrestaShop
+        run: |
+          mkdir -p /tmp/shop
+          curl -sSfL -o /tmp/release.zip "${{ matrix.archive }}"
+          unzip -q /tmp/release.zip -d /tmp/release
+          unzip -q /tmp/release/prestashop.zip -d /tmp/shop
+      - name: Install PrestaShop
+        run: |
+          php /tmp/shop/install/index_cli.php --step=all --language=en --country=pl \
+            --domain=localhost:8099 --base_uri=/ --db_server=127.0.0.1 --db_user=root --db_password=root \
+            --db_name=prestashop --db_clear=1 --prefix=ps_ --fixtures=0 --name=Test \
+            --email=admin@example.com --password='TestAdmin123!'
+          rm -rf /tmp/shop/install
+          # PrestaShop renames the admin directory only when it is opened through a web server.
+          if [ -d /tmp/shop/admin ]; then mv /tmp/shop/admin /tmp/shop/admin-e2e; fi
+      - name: Install the example module
+        run: tools/install-demo.sh /tmp/shop
+      - name: Run the scenario
+        run: |
+          (cd /tmp/shop && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 > /tmp/server.log 2>&1 &)
+          sleep 1
+          php tests/Integration/e2e.php /tmp/shop http://localhost:8099
+      - name: Show logs
+        if: failure()
+        run: |
+          grep -v -E 'Accepted|Closing' /tmp/server.log | tail -n 60 || true
+          tail -n 40 /tmp/shop/var/logs/*.log || true
