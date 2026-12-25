@@ -1,0 +1,40 @@
+{
+    "name": "shfx17/ps-module-foundation",
+    "description": "A modern foundation for PrestaShop 8 and 9 modules: transactional installer, typed settings, CRUD controllers, ordering and images.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["prestashop", "prestashop-module", "prestashop-8", "prestashop-9", "module", "ddd"],
+    "homepage": "https://github.com/shfx17/ps-module-foundation",
+    "require": {
+        "php": ">=8.1",
+        "ext-fileinfo": "*",
+        "ext-gd": "*"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5"
+    },
+    "suggest": {
+        "ext-exif": "Rotates photos taken with a phone to their upright position"
+    },
+    "autoload": {
+        "psr-4": {
+            "Shfx17\\PsModule\\Foundation\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Shfx17\\PsModule\\Foundation\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix"
+    },
+    "config": {
+        "platform": {"php": "8.1.0"},
+        "sort-packages": true
+    }
+}

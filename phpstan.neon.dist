@@ -1,0 +1,15 @@
+# Analyses the package against the real PrestaShop sources. Run it with tools/phpstan.sh.
+parameters:
+    level: 8
+    paths:
+        - src
+        - tests/Unit
+        - tests/Support
+        - examples/demofoundation/demofoundation.php
+        - examples/demofoundation/controllers
+        - examples/demofoundation/src
+    scanFiles:
+        - tools/smarty-stub.php
+    bootstrapFiles:
+        - tools/prestashop-constants.php
+    treatPhpDocTypesAsCertain: false

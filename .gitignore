@@ -1,0 +1,6 @@
+/vendor/
+/.cache/
+/build/
+/composer.lock
+/examples/*/vendor/
+/examples/*/composer.lock
