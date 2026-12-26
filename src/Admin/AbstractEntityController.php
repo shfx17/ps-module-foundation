@@ -51,7 +51,7 @@ abstract class AbstractEntityController extends AbstractAdminController
     {
         $class = $this->entityClass();
         $this->entityDefinition = $class::$definition;
-        $this->className = $class;
+        $this->className = self::loggableClass($class);
         $this->table = (string) $this->entityDefinition['table'];
         $this->primaryKey = (string) $this->entityDefinition['primary'];
         $this->identifier = $this->primaryKey;
@@ -410,6 +410,30 @@ abstract class AbstractEntityController extends AbstractAdminController
             RejectionReason::UnsupportedFormat => $this->trans('Filetype not allowed', [], 'Admin.Notifications.Error'),
             RejectionReason::UploadFailed => $this->trans('An error occurred while uploading the image.', [], 'Admin.Notifications.Error'),
         };
+    }
+
+    /**
+     * PrestaShop 8.1.0 and 8.1.1 refuse to log changes of namespaced entities. The exception interrupts
+     * the request after the entity was saved or deleted, so these versions get an alias without a namespace.
+     *
+     * @param class-string<\ObjectModel> $class
+     *
+     * @return class-string<\ObjectModel>
+     */
+    private static function loggableClass(string $class): string
+    {
+        if (!str_contains($class, '\\') || !in_array(_PS_VERSION_, ['8.1.0', '8.1.1'], true)) {
+            return $class;
+        }
+
+        /** @var class-string<\ObjectModel> $alias */
+        $alias = str_replace('\\', '_', $class);
+
+        if (!class_exists($alias, false)) {
+            class_alias($class, $alias);
+        }
+
+        return $alias;
     }
 
     private function isOrdered(): bool
