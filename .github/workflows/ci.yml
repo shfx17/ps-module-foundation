@@ -59,8 +59,33 @@ jobs:
       - run: composer install --no-interaction --no-progress
       - run: tools/phpstan.sh ${{ matrix.prestashop }}
 
+  scoped-module:
+    name: Build the example module with PHP-Scoper
+    runs-on: ubuntu-latest
+    env:
+      SCOPER_VERSION: 0.19.0
+      SCOPER_SHA256: 4260a0fb3e66a5367ecf49e8a40addd5bd79e4717d554a293211e00768649844
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4' # PHP-Scoper does not run on 8.1, but the module it builds does
+          extensions: fileinfo, gd
+          coverage: none
+      - name: Download PHP-Scoper
+        run: |
+          curl -sSfL -o /tmp/php-scoper.phar "https://github.com/humbug/php-scoper/releases/download/$SCOPER_VERSION/php-scoper.phar"
+          echo "$SCOPER_SHA256  /tmp/php-scoper.phar" | sha256sum --check
+      - run: tools/build-demo.sh /tmp/php-scoper.phar /tmp/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demofoundation
+          path: /tmp/build
+          if-no-files-found: error
+
   end-to-end:
-    name: End-to-end, PrestaShop ${{ matrix.prestashop }}, PHP ${{ matrix.php }}
+    name: End-to-end, PrestaShop ${{ matrix.prestashop }}, PHP ${{ matrix.php }}${{ matrix.scoped && ', scoped' || '' }}
+    needs: scoped-module
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -70,6 +95,9 @@ jobs:
           - prestashop: '8.0.0'
             php: '8.1'
             archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.0.0/prestashop_8.0.0.zip
+          - prestashop: '8.1.1' # rejects namespaced entities in its logs
+            php: '8.1'
+            archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.1.1/prestashop_8.1.1.zip
           - prestashop: '8.2.0'
             php: '8.1'
             archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.2.0/prestashop_8.2.0.zip
@@ -79,6 +107,14 @@ jobs:
           - prestashop: '9.2.2'
             php: '8.4'
             archive: https://github.com/PrestaShopCorp/prestashop-classic/releases/download/9.2.2-7.0/prestashop_9.2.2-7.0.zip
+          - prestashop: '8.0.0'
+            php: '8.1'
+            archive: https://github.com/PrestaShop/PrestaShop/releases/download/8.0.0/prestashop_8.0.0.zip
+            scoped: true
+          - prestashop: '9.2.2'
+            php: '8.4'
+            archive: https://github.com/PrestaShopCorp/prestashop-classic/releases/download/9.2.2-7.0/prestashop_9.2.2-7.0.zip
+            scoped: true
     services:
       mysql:
         image: mysql:8.0
@@ -115,7 +151,16 @@ jobs:
           # PrestaShop renames the admin directory only when it is opened through a web server.
           if [ -d /tmp/shop/admin ]; then mv /tmp/shop/admin /tmp/shop/admin-e2e; fi
       - name: Install the example module
+        if: ${{ !matrix.scoped }}
         run: tools/install-demo.sh /tmp/shop
+      - uses: actions/download-artifact@v4
+        if: ${{ matrix.scoped }}
+        with:
+          name: demofoundation
+          path: /tmp/build
+      - name: Install the scoped example module
+        if: ${{ matrix.scoped }}
+        run: tools/install-demo.sh /tmp/shop /tmp/build/demofoundation
       - name: Run the scenario
         run: |
           (cd /tmp/shop && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 > /tmp/server.log 2>&1 &)

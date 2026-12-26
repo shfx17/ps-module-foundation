@@ -120,6 +120,30 @@ Steps run in this order: tables, default settings, tabs, hooks. Uninstallation r
 Use `needsUpgrade()` to find out whether newer files were uploaded without running the upgrade. It executes a query, so do
 not call it in the constructor, which PrestaShop runs on front office pages too.
 
+## Upgrading a module
+
+Add what is new to `blueprint()` and `defineSettings()`, raise the version, and call `applyBlueprint()` from the upgrade
+script. It creates the tables, settings, tabs and hooks the shop does not have yet, and leaves the others alone:
+
+```php
+// upgrade/upgrade-1.1.0.php
+function upgrade_module_1_1_0(MyModule $module): bool
+{
+    return $module->applyBlueprint()
+        && Db::getInstance()->execute('ALTER TABLE `' . _DB_PREFIX_ . 'my_banner` ADD `link` VARCHAR(255) NULL');
+}
+```
+
+- Existing tables are never altered. Change their columns in the script, as above, **and** in `blueprint()`, which new
+  installations use.
+- Nothing is removed or renamed. Drop what a new version no longer needs in the script.
+- If a step of `applyBlueprint()` fails, everything that call created is rolled back. The reason is in the logs of
+  PrestaShop (*Advanced Parameters > Logs*), because PrestaShop 8 does not display it.
+- PrestaShop records the new version and disables the module even when the script fails, so it will not run the same
+  script again. Ship the fix with the upgrade script of a next version; `applyBlueprint()` is safe to repeat.
+
+See [the script of the example module](examples/demofoundation/upgrade/upgrade-1.1.0.php), which also migrates data.
+
 ## Settings page
 
 ```php
@@ -218,6 +242,10 @@ Override `onChanged()` to clear a cache after entities were added, updated, dele
 
 `ObjectModel` validation still applies: declare `validate` and `size` in the entity definition.
 
+With `multishop`, declare a `<table>_shop` table with the primary key and `id_shop` in the blueprint. The association is
+registered by the controller. To save such an entity elsewhere, call
+`Shop::addTableAssociation('my_banner', ['type' => 'shop'])` first. Positions are shared by all shops.
+
 Not supported: ordering within groups, and `multilang_shop` entities.
 
 ### Images
@@ -273,11 +301,19 @@ composer install
 composer test                                          # unit tests
 composer cs:fix                                        # coding style
 tools/phpstan.sh 9.0.0                                 # static analysis against real PrestaShop sources
-tools/install-demo.sh /path/to/shop                    # use a disposable shop
+tools/install-demo.sh /path/to/shop                    # use a disposable shop with English and Polish
 php tests/Integration/e2e.php /path/to/shop http://localhost:8099
 ```
 
-CI runs the end-to-end scenario on PrestaShop 8.0.0, 8.2.0, 9.0.0 and 9.2.2.
+The scenario turns multistore on and uninstalls the module at the end, so it needs a fresh shop each time. To run it on a
+module released with PHP-Scoper:
+
+```bash
+tools/build-demo.sh /path/to/php-scoper.phar build
+tools/install-demo.sh /path/to/shop build/demofoundation
+```
+
+CI runs the end-to-end scenario on PrestaShop 8.0.0, 8.1.1, 8.2.0, 9.0.0 and 9.2.2, and on 8.0.0 and 9.2.2 with a scoped module.
 
 ## License
 
