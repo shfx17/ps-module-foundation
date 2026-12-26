@@ -51,11 +51,33 @@ abstract class AbstractModule extends \Module
             return false;
         }
 
+        if (!$this->applyBlueprint()) {
+            parent::uninstall();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Creates whatever the blueprint and the settings declare and the shop does not have yet.
+     *
+     * Call it from upgrade scripts. What already exists is left alone, so columns of existing
+     * tables have to be changed by the script itself. After a failure everything this call
+     * created is removed again, and the reasons are added to getErrors() and to PrestaShop's logs.
+     */
+    final public function applyBlueprint(): bool
+    {
         try {
             $this->foundation()->installer($this->blueprint())->install();
         } catch (InstallationFailed $exception) {
-            parent::uninstall();
             array_push($this->_errors, ...$exception->problems);
+
+            // PrestaShop 8 displays only the last error of an upgrade, which is always its own.
+            foreach ($exception->problems as $problem) {
+                \PrestaShopLogger::addLog(sprintf('%s: %s', $this->name, $problem), 3, null, 'Module', (int) $this->id, true);
+            }
 
             return false;
         }

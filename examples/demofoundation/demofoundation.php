@@ -23,7 +23,7 @@ class DemoFoundation extends AbstractModule
     {
         $this->name = 'demofoundation';
         $this->tab = ModuleCategory::FrontOfficeFeatures->value;
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'shfx17';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -52,13 +52,19 @@ class DemoFoundation extends AbstractModule
                     '`title` VARCHAR(255) NOT NULL',
                     'PRIMARY KEY (`id_demo_banner`, `id_lang`)',
                 ]),
+                // Added in 1.1.0, see upgrade/upgrade-1.1.0.php
+                new TableDefinition('demo_banner_shop', [
+                    '`id_demo_banner` INT UNSIGNED NOT NULL',
+                    '`id_shop` INT UNSIGNED NOT NULL',
+                    'PRIMARY KEY (`id_demo_banner`, `id_shop`)',
+                ]),
             ],
             tabs: [
                 new TabDefinition('AdminDemoFoundation', ['en' => 'Foundation demo', 'pl' => 'Demo Foundation'], CoreTab::Improve, icon: 'widgets'),
                 new TabDefinition('AdminDemoFoundationBanners', ['en' => 'Banners', 'pl' => 'Banery'], 'AdminDemoFoundation'),
                 new TabDefinition('AdminDemoFoundationSettings', ['en' => 'Settings', 'pl' => 'Ustawienia'], 'AdminDemoFoundation'),
             ],
-            hooks: ['displayHome'],
+            hooks: ['displayHome', 'displayFooter'],
         );
     }
 
@@ -71,6 +77,8 @@ class DemoFoundation extends AbstractModule
             'DEMOFOUNDATION',
             Field::text('heading', $this->trans('Heading', [], 'Modules.Demofoundation.Admin'))
                 ->translatable()->required()->withDefault('Our offers')->onTab($general),
+            Field::text('footer', $this->trans('Footer text', [], 'Modules.Demofoundation.Admin'))
+                ->translatable()->withDefault('See you soon')->onTab($general),
             Field::toggle('enabled', $this->trans('Enabled', [], 'Admin.Global'))->withDefault(true)->onTab($general),
             Field::integer('limit', $this->trans('Number of banners', [], 'Modules.Demofoundation.Admin'))
                 ->required()->withDefault(3)->onTab($general)
@@ -99,5 +107,10 @@ class DemoFoundation extends AbstractModule
         $settings = $this->settings();
 
         return $settings->bool('enabled') ? '<h2>' . htmlspecialchars($settings->string('heading')) . '</h2>' : '';
+    }
+
+    public function hookDisplayFooter(): string
+    {
+        return '<p>' . htmlspecialchars($this->settings()->string('footer')) . '</p>';
     }
 }

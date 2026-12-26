@@ -20,6 +20,7 @@ final class DemoBanner extends \ObjectModel
         'table' => 'demo_banner',
         'primary' => 'id_demo_banner',
         'multilang' => true,
+        'multishop' => true,
         'fields' => [
             'position' => ['type' => self::TYPE_INT, 'validate' => 'isUnsignedInt'],
             'active' => ['type' => self::TYPE_BOOL, 'validate' => 'isBool'],

@@ -8,8 +8,11 @@ parameters:
         - examples/demofoundation/demofoundation.php
         - examples/demofoundation/controllers
         - examples/demofoundation/src
+        - examples/demofoundation/upgrade
     scanFiles:
         - tools/smarty-stub.php
     bootstrapFiles:
         - tools/prestashop-constants.php
+    dynamicConstantNames:
+        - _PS_VERSION_
     treatPhpDocTypesAsCertain: false
